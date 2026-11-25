@@ -169,6 +169,30 @@
   input[type="number"] { -moz-appearance: textfield; }
 }
 
+/* Desktop app: the header doubles as the window title bar, so the window can be dragged by it. */
+.app-drag {
+  app-region: drag;
+  -webkit-app-region: drag;
+}
+.app-drag button,
+.app-drag a,
+.app-drag input,
+.app-drag [role="radiogroup"] {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+.wco-only { display: none; }
+
+/* When the installed app hides its title bar (Window Controls Overlay), keep the header clear of the OS min/max/close buttons. */
+@media (display-mode: window-controls-overlay) {
+  .app-drag {
+    padding-left: env(titlebar-area-x, 0);
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    min-height: env(titlebar-area-height, 0);
+  }
+  .wco-only { display: inline-flex; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-ticker, .animate-pulse-dot { animation: none; }
 }

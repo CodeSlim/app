@@ -1,4 +1,4 @@
-import { Download, Monitor, Moon, Sun } from "lucide-react";
+import { Download, GripVertical, Monitor, Moon, Sun } from "lucide-react";
 import { toast } from "sonner";
 import type { ThemeMode } from "@/lib/theme";
 import { useInstallPrompt } from "@/lib/pwa";
@@ -21,9 +21,10 @@ export default function Header({
 }) {
   const { installed, canPrompt, install } = useInstallPrompt();
   return (
-    <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md">
+    <header data-testid="app-header-drag-region" className="app-drag sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md select-none">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3">
+          <GripVertical aria-hidden data-testid="drag-grip" className="wco-only size-4 text-muted-foreground" />
           <div className="grid size-9 place-items-center rounded-md bg-primary font-heading text-sm font-bold text-primary-foreground">
             P/L
           </div>
