@@ -1,0 +1,63 @@
+import { Monitor, Moon, Sun } from "lucide-react";
+import type { ThemeMode } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+
+const MODES: { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
+  { value: "auto", label: "Auto", Icon: Monitor },
+  { value: "light", label: "Light", Icon: Sun },
+  { value: "dark", label: "Dark", Icon: Moon },
+];
+
+export default function Header({
+  mode,
+  resolved,
+  onMode,
+}: {
+  mode: ThemeMode;
+  resolved: "light" | "dark";
+  onMode: (m: ThemeMode) => void;
+}) {
+  return (
+    <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3">
+          <div className="grid size-9 place-items-center rounded-md bg-primary font-heading text-sm font-bold text-primary-foreground">
+            P/L
+          </div>
+          <div>
+            <h1 data-testid="app-title" className="font-heading text-lg font-bold leading-none tracking-tight">
+              Projection<span className="text-primary">Pro</span>
+            </h1>
+            <p className="mt-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Trade cockpit · live calc</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {mode === "auto" && (
+            <span data-testid="theme-auto-status" className="hidden font-mono text-[11px] uppercase tracking-widest text-muted-foreground sm:inline">
+              auto → {resolved}
+            </span>
+          )}
+          <div role="radiogroup" aria-label="Theme" className="flex rounded-lg border bg-card p-0.5">
+            {MODES.map(({ value, label, Icon }) => (
+              <button
+                key={value}
+                role="radio"
+                aria-checked={mode === value}
+                data-testid={`theme-toggle-${value}`}
+                onClick={() => onMode(value)}
+                title={value === "auto" ? "Auto: light 6am–6pm, dark at night" : label}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-[background-color,color] duration-150",
+                  mode === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3.5" />
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}

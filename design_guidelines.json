@@ -1,0 +1,225 @@
+{
+  "theme_strategy": {
+    "default_mode": "auto",
+    "modes": ["auto", "dark", "light"],
+    "auto_logic": "Time of day: 06:00 to 18:00 local time evaluates to light mode, otherwise dark mode. Allows manual overrides saved in localStorage.",
+    "emotional_archetype": "Archetype 4 (Swiss & High-Contrast Precision / Bloomberg-Terminal Meets Swiss Poster)",
+    "design_personality": "Precision trading terminal aesthetics with clean Swiss typography, crisp high-contrast cards, emerald profit accents, crimson risk signals, and mono-spaced tabular numbers."
+  },
+  "typography": {
+    "heading_font": "Space Grotesk Variable",
+    "body_font": "Geist Variable",
+    "mono_font": "JetBrains Mono Variable",
+    "imports": [
+      "@import \"@fontsource-variable/space-grotesk\";",
+      "@import \"@fontsource-variable/geist\";",
+      "@import \"@fontsource-variable/jetbrains-mono\";"
+    ],
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 20,
+      "body": 16,
+      "caption": 14
+    },
+    "tracking": {
+      "display": "tracking-tight",
+      "h1": "tracking-tight",
+      "h2": "tracking-tight",
+      "labels": "tracking-widest uppercase text-xs font-semibold",
+      "numbers": "font-mono tabular-nums tracking-tight"
+    }
+  },
+  "colors": {
+    "surfaces": [
+      {
+        "name": "page_dark",
+        "kind": "solid",
+        "bg": "#0B0F17",
+        "on_bg": "#F1F5F9",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "link": "#38BDF8",
+          "error": "#F87171",
+          "success": "#34D399",
+          "warning": "#FBBF24"
+        }
+      },
+      {
+        "name": "panel_dark",
+        "kind": "solid",
+        "bg": "#111827",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "border": "#1E293B",
+          "accent_border": "#334155"
+        }
+      },
+      {
+        "name": "metric_card_dark",
+        "kind": "solid",
+        "bg": "#161F30",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#94A3B8"
+      },
+      {
+        "name": "profit_pill_dark",
+        "kind": "solid",
+        "bg": "#064E3B",
+        "on_bg": "#6EE7B7",
+        "on_bg_muted": "#A7F3D0"
+      },
+      {
+        "name": "loss_pill_dark",
+        "kind": "solid",
+        "bg": "#7F1D1D",
+        "on_bg": "#FCA5A5",
+        "on_bg_muted": "#FECACA"
+      },
+      {
+        "name": "page_light",
+        "kind": "solid",
+        "bg": "#F8FAFC",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569",
+        "roles": {
+          "link": "#0284C7",
+          "error": "#DC2626",
+          "success": "#059669",
+          "warning": "#D97706"
+        }
+      },
+      {
+        "name": "panel_light",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#64748B",
+        "roles": {
+          "border": "#E2E8F0",
+          "accent_border": "#CBD5E1"
+        }
+      },
+      {
+        "name": "profit_pill_light",
+        "kind": "solid",
+        "bg": "#ECFDF5",
+        "on_bg": "#065F46",
+        "on_bg_muted": "#047857"
+      },
+      {
+        "name": "loss_pill_light",
+        "kind": "solid",
+        "bg": "#FEF2F2",
+        "on_bg": "#991B1B",
+        "on_bg_muted": "#B91C1C"
+      }
+    ],
+    "accent": "#0284C7",
+    "on_accent": "#FFFFFF",
+    "profit_green": "#10B981",
+    "loss_red": "#EF4444"
+  },
+  "entry_surfaces": {
+    "/": "Swiss-precision tactical calculator dashboard with top live summary ticker, split interactive inputs and projection results, dynamic ladder matrix, risk analyzer, and quick share sizing widget."
+  },
+  "layout_and_grids": {
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8",
+    "header_nav": "flex items-center justify-between border-b pb-4 mb-6 backdrop-blur-md sticky top-0 z-50",
+    "bento_grid": "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start",
+    "sections": {
+      "trade_inputs": "lg:col-span-4 space-y-6",
+      "projection_and_risk": "lg:col-span-8 space-y-6",
+      "ladder_table": "lg:col-span-8",
+      "share_sizer": "lg:col-span-4"
+    }
+  },
+  "key_components": [
+    {
+      "name": "Header & Mode Bar",
+      "path": "frontend/src/components/Header.tsx",
+      "description": "App title 'PROJECTION_PRO / TRADING COCKPIT', market state indicator badge, quick presets (Penny Stock, Growth, Large Cap), Theme mode toggle with 3 options: Auto (Time-based), Dark, Light."
+    },
+    {
+      "name": "Trade Parameters Input Card",
+      "path": "frontend/src/components/TradeInputs.tsx",
+      "description": "Interactive card with fields for Entry Price ($), Sell/Target Price ($), Share Count, Stop Loss ($), and Commission/Brokerage Fees ($ flat or % toggle). Includes preset steppers and quick-adjust buttons."
+    },
+    {
+      "name": "Primary Projection Output Card",
+      "path": "frontend/src/components/ProjectionCard.tsx",
+      "description": "Hero metric display: Total Investment Cost, Projected Exit Value, Net Profit/Loss ($ with clear +/– indicator), and Percent Gain/Loss (%). Visual progress/gain meter."
+    },
+    {
+      "name": "Risk & Reward-to-Risk Matrix",
+      "path": "frontend/src/components/RiskCard.tsx",
+      "description": "Dedicated Risk module calculating: Risk per Share ($), Total Risk Capital ($), Reward-to-Risk Ratio (R:R e.g., 1 : 3.4), and Portfolio/Trade Risk Percentage. Visual risk gauge with color zones."
+    },
+    {
+      "name": "Price Movement Ladder Table",
+      "path": "frontend/src/components/LadderTable.tsx",
+      "description": "Dynamic multi-step price movement ladder showing targets (+1¢, +5¢, +10¢, +25¢, +50¢, +$1.00, +5%, +10%, +20%, -1¢, -5¢, -5%, -10%, etc.). Shows Target Price, Movement Type, Total Sale Value, Net P/L ($), and Percent Return (%). Highlights user's designated Target Price and Stop Loss."
+    },
+    {
+      "name": "Share Sizing Calculator",
+      "path": "frontend/src/components/ShareSizer.tsx",
+      "description": "Quick calculator answering 'I have $X, how many shares can I buy?'. Inputs: Total Capital ($), Share Price ($). Outputs: Affordable Shares (whole integer), Total Purchase Cost, Remaining Cash Buffer ($), and one-click 'Apply to Projection' CTA button."
+    },
+    {
+      "name": "Interactive Scenario Quick-Pills",
+      "path": "frontend/src/components/QuickPresets.tsx",
+      "description": "Pre-filled examples: Penny breakout (e.g. Entry $1.03, Stop $0.98, Target $1.25, 5,000 shares), Tech Swing, Dividend Sizing."
+    }
+  ],
+  "motion": {
+    "library": "motion/react",
+    "transitions": {
+      "number_change": "Smooth count-up / scale transition on metric card updates",
+      "hover": "transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease",
+      "card_entrance": "staggered fade-in-up for bento grid cards",
+      "toggle": "spring animation on theme and fee toggles"
+    },
+    "accessibility_reduced_motion": "Wrap animations with prefers-reduced-motion queries or conditional motion props."
+  },
+  "accessibility": {
+    "wcag_compliance": "All normal text >= 4.5:1 contrast against respective surface backgrounds. Tabular numbers rendered with tabular-nums.",
+    "keyboard_navigation": "All numeric inputs support ArrowUp/ArrowDown increments, Tab order, and keyboard shortcuts for presets.",
+    "aria_labels": "All calculation cards, meters, and status badges include descriptive aria-label and role='status' where appropriate.",
+    "data_testids": "Strict data-testid attributes on all inputs, buttons, and calculated outputs."
+  },
+  "testing_attributes": {
+    "entry_price_input": "data-testid=\"entry-price-input\"",
+    "sell_target_input": "data-testid=\"sell-target-input\"",
+    "share_count_input": "data-testid=\"share-count-input\"",
+    "stop_loss_input": "data-testid=\"stop-loss-input\"",
+    "commission_input": "data-testid=\"commission-input\"",
+    "total_cost_output": "data-testid=\"total-cost-output\"",
+    "total_sale_output": "data-testid=\"total-sale-output\"",
+    "profit_loss_output": "data-testid=\"profit-loss-output\"",
+    "percent_gain_loss_output": "data-testid=\"percent-gain-loss-output\"",
+    "risk_per_share_output": "data-testid=\"risk-per-share-output\"",
+    "total_risk_output": "data-testid=\"total-risk-output\"",
+    "rr_ratio_output": "data-testid=\"rr-ratio-output\"",
+    "sizer_capital_input": "data-testid=\"sizer-capital-input\"",
+    "sizer_price_input": "data-testid=\"sizer-price-input\"",
+    "sizer_shares_output": "data-testid=\"sizer-shares-output\"",
+    "sizer_remaining_cash_output": "data-testid=\"sizer-remaining-cash-output\"",
+    "sizer_apply_button": "data-testid=\"sizer-apply-button\"",
+    "theme_toggle_auto": "data-testid=\"theme-toggle-auto\"",
+    "theme_toggle_dark": "data-testid=\"theme-toggle-dark\"",
+    "theme_toggle_light": "data-testid=\"theme-toggle-light\"",
+    "ladder_table": "data-testid=\"ladder-table\""
+  },
+  "instructions_to_main_agent": [
+    "Build a pure, highly responsive client-side trading projection cockpit in frontend/src/pages/Home.tsx (or structured under frontend/src/components/).",
+    "Implement theme management supporting 'auto' (time-of-day: dark between 18:00-06:00, light between 06:00-18:00), 'dark', and 'light' with instant DOM sync and localStorage persistence.",
+    "Format all monetary values with proper currency formatting ($0.00 or $0.0000 for sub-dollar penny stocks) and percentages with explicit +/- signs and color cues (green for profit, red for loss).",
+    "Calculate accurately: Total Cost = (Entry * Shares) + Buy Fee; Total Sale = (Target * Shares) - Sell Fee; Net P/L = Total Sale - Total Cost; % Gain = (Net P/L / Total Cost) * 100; Risk Per Share = Entry - Stop Loss; Total Risk = (Risk Per Share * Shares) + Fees; R:R = (Target - Entry) / (Entry - Stop Loss).",
+    "In the ladder table, generate both absolute cent increments (+1¢, +2¢, +5¢, +10¢, +25¢, +50¢, +$1.00, etc.) and percentage milestones (+1%, +2.5%, +5%, +10%, +15%, +20%, +25%, +50%, -1%, -2.5%, -5%, -10%, etc.). Mark rows matching Target and Stop Loss with special highlight badges.",
+    "Add Share Sizing widget with direct 'Apply to Trade Inputs' button that updates Share Count and Entry Price seamlessly.",
+    "Use Shadcn UI components (Card, Button, Input, Table, Badge, Tabs, DropdownMenu) heavily customized with crisp terminal aesthetic borders and font-mono data tables.",
+    "Ensure all data-testid attributes listed in testing_attributes are present for automated verification."
+  ]
+}
