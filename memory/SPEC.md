@@ -12,5 +12,9 @@ All math in `frontend/src/lib/calc.ts`; single page `/` (`frontend/src/pages/Hom
 - Share Sizing: shares = floor(capital/price), remaining = capital − shares*price; "Apply" sets shares+entry.
 - Theme: Auto (light 06–18 local, dark otherwise) / Light / Dark, persisted in localStorage `theme-mode`.
 
+- Desktop install (PWA): `public/manifest.webmanifest`, `public/sw.js` (network-first, offline cache fallback, skips /api),
+  icons `public/pwa-*.png`; SW registered in `main.tsx` via `lib/pwa.ts`. Header "Install app" button (testid
+  `install-app-button`) triggers the native prompt, or shows manual-install instructions toast when unavailable; hidden when running installed.
+
 Defaults: entry 1.03, target 1.25, stop 0.98, shares 5000, fee 0 → P/L +$1,100.00, +21.36%, risk/share $0.05, total risk $250, R:R 4.40 : 1.
 Sizer default: $240 @ $1.03 → 233 shares, $0.01 remaining.

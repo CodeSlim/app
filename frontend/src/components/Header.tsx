@@ -1,5 +1,7 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Download, Monitor, Moon, Sun } from "lucide-react";
+import { toast } from "sonner";
 import type { ThemeMode } from "@/lib/theme";
+import { useInstallPrompt } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 
 const MODES: { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
@@ -17,6 +19,7 @@ export default function Header({
   resolved: "light" | "dark";
   onMode: (m: ThemeMode) => void;
 }) {
+  const { installed, canPrompt, install } = useInstallPrompt();
   return (
     <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
@@ -32,6 +35,25 @@ export default function Header({
           </div>
         </div>
         <div className="flex items-center gap-3">
+          {!installed && (
+            <button
+              data-testid="install-app-button"
+              onClick={async () => {
+                const r = await install();
+                if (r === "manual")
+                  toast.info("Install Projection Pro", {
+                    description:
+                      "Chrome/Edge: click the install icon in the address bar (or menu ⋮ → Install app). Safari (Mac): File → Add to Dock.",
+                    duration: 9000,
+                  });
+              }}
+              className="flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs font-medium transition-[border-color,color,background-color] duration-150 hover:border-primary hover:text-primary"
+              title="Install as a desktop app"
+            >
+              <Download className="size-3.5" />
+              <span className="hidden sm:inline">{canPrompt ? "Install app" : "Get desktop app"}</span>
+            </button>
+          )}
           {mode === "auto" && (
             <span data-testid="theme-auto-status" className="hidden font-mono text-[11px] uppercase tracking-widest text-muted-foreground sm:inline">
               auto → {resolved}
