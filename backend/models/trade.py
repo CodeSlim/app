@@ -1,0 +1,110 @@
+"""Trade ledger models. Mirrored by hand in frontend/src/lib/ledger.ts — keep in sync."""
+
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field, field_validator
+
+Side = Literal["long", "short"]
+
+
+class TradeIn(BaseModel):
+    trade_date: str  # YYYY-MM-DD
+    ticker: str = Field(min_length=1, max_length=12)
+    side: Side = "long"
+    entry_price: float = Field(gt=0)
+    exit_price: float = Field(ge=0)
+    shares: float = Field(gt=0)
+    fees: float = Field(default=0, ge=0)
+    realized_override: Optional[float] = None  # None → realized = net P/L
+    wash_sale_adjustment: float = Field(default=0, ge=0)  # disallowed loss added back
+    setup_type: str = Field(default="", max_length=60)
+    tags: list[str] = Field(default_factory=list)
+    notes: str = Field(default="", max_length=5000)
+
+    @field_validator("trade_date")
+    @classmethod
+    def _date(cls, v: str) -> str:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            raise ValueError("trade_date must be YYYY-MM-DD")
+        datetime.strptime(v, "%Y-%m-%d")
+        return v
+
+    @field_validator("ticker")
+    @classmethod
+    def _ticker(cls, v: str) -> str:
+        return v.strip().upper()
+
+    @field_validator("setup_type")
+    @classmethod
+    def _setup(cls, v: str) -> str:
+        return v.strip()
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        seen: list[str] = []
+        for t in v:
+            t = t.strip()
+            if t and t not in seen:
+                seen.append(t[:40])
+        return seen[:20]
+
+
+class Trade(TradeIn):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    gross_pl: float = 0
+    net_pl: float = 0
+    return_pct: float = 0
+    realized_gain_loss: float = 0
+    adjusted_realized: float = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # computed per request, not stored
+    wash_sale_flag: bool = False
+    wash_sale_suggested: float = 0
+    wash_sale_related: list[str] = Field(default_factory=list)  # dates of matching same-ticker trades
+
+
+class Bucket(BaseModel):
+    period: str  # "2026-11" or week start "2026-11-23"
+    net_pl: float
+    trades: int
+
+
+class EquityPoint(BaseModel):
+    date: str
+    net_pl: float
+    cumulative: float
+
+
+class LedgerStats(BaseModel):
+    total_trades: int
+    wins: int
+    losses: int
+    win_rate: float
+    avg_winner: float
+    avg_loser: float
+    largest_gain: float
+    largest_loss: float
+    total_gross_pl: float
+    total_fees: float
+    total_net_pl: float
+    total_realized: float
+    total_wash_adjustment: float
+    total_adjusted_realized: float
+    profit_factor: Optional[float]
+    week_net_pl: float  # current week (Mon–Sun) of today
+    month_net_pl: float  # current calendar month of today
+    today: str
+    monthly: list[Bucket]
+    weekly: list[Bucket]
+    equity: list[EquityPoint]
+    wash_sale_flags: int
+
+
+class LedgerMeta(BaseModel):
+    setup_types: list[str]
+    tags: list[str]
+    tickers: list[str]

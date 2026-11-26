@@ -1,0 +1,125 @@
+// Hand-written mirrors of backend/models/trade.py — keep in sync.
+export type Side = "long" | "short";
+
+export interface TradeIn {
+  trade_date: string;
+  ticker: string;
+  side: Side;
+  entry_price: number;
+  exit_price: number;
+  shares: number;
+  fees: number;
+  realized_override: number | null;
+  wash_sale_adjustment: number;
+  setup_type: string;
+  tags: string[];
+  notes: string;
+}
+
+export interface Trade extends TradeIn {
+  id: string;
+  gross_pl: number;
+  net_pl: number;
+  return_pct: number;
+  realized_gain_loss: number;
+  adjusted_realized: number;
+  created_at: string;
+  wash_sale_flag: boolean;
+  wash_sale_suggested: number;
+  wash_sale_related: string[];
+}
+
+export interface Bucket {
+  period: string;
+  net_pl: number;
+  trades: number;
+}
+
+export interface EquityPoint {
+  date: string;
+  net_pl: number;
+  cumulative: number;
+}
+
+export interface LedgerStats {
+  total_trades: number;
+  wins: number;
+  losses: number;
+  win_rate: number;
+  avg_winner: number;
+  avg_loser: number;
+  largest_gain: number;
+  largest_loss: number;
+  total_gross_pl: number;
+  total_fees: number;
+  total_net_pl: number;
+  total_realized: number;
+  total_wash_adjustment: number;
+  total_adjusted_realized: number;
+  profit_factor: number | null;
+  week_net_pl: number;
+  month_net_pl: number;
+  today: string;
+  monthly: Bucket[];
+  weekly: Bucket[];
+  equity: EquityPoint[];
+  wash_sale_flags: number;
+}
+
+export interface LedgerMeta {
+  setup_types: string[];
+  tags: string[];
+  tickers: string[];
+}
+
+export interface LedgerFilters {
+  ticker: string;
+  setup: string;
+  tag: string;
+  date_from: string;
+  date_to: string;
+}
+
+export const EMPTY_FILTERS: LedgerFilters = { ticker: "", setup: "", tag: "", date_from: "", date_to: "" };
+
+export function filterQuery(f: LedgerFilters, extra: Record<string, string> = {}): string {
+  const p = new URLSearchParams();
+  Object.entries({ ...f, ticker: f.ticker.trim(), ...extra }).forEach(([k, v]) => v && p.set(k, v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+// ----- prefill from the calculator -----
+export interface TradeDraft {
+  entry_price: string;
+  exit_price: string;
+  shares: string;
+  fees: string;
+}
+
+const PREFILL_KEY = "ledger-prefill";
+
+export function savePrefill(d: TradeDraft) {
+  try {
+    sessionStorage.setItem(PREFILL_KEY, JSON.stringify(d));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readPrefill(): TradeDraft | null {
+  try {
+    const raw = sessionStorage.getItem(PREFILL_KEY);
+    return raw ? (JSON.parse(raw) as TradeDraft) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPrefill() {
+  try {
+    sessionStorage.removeItem(PREFILL_KEY);
+  } catch {
+    /* ignore */
+  }
+}

@@ -1,5 +1,8 @@
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { NotebookPen, TrendingDown, TrendingUp } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Metric, Panel } from "@/components/calc-ui";
+import { Button } from "@/components/ui/button";
+import { savePrefill } from "@/lib/ledger";
 import {
   breakEven,
   fmtMoney,
@@ -16,6 +19,7 @@ import type { TradeInputs } from "@/lib/calc";
 import { cn } from "@/lib/utils";
 
 export default function ProjectionCard({ t }: { t: TradeInputs }) {
+  const navigate = useNavigate();
   const cost = totalCost(t);
   const o = outcomeAt(t, t.target);
   const fees = sideFee(t, t.entry) + sideFee(t, t.target);
@@ -66,6 +70,24 @@ export default function ProjectionCard({ t }: { t: TradeInputs }) {
         <Metric label="Total (Sell)" value={fmtMoney(o.sale)} testId="total-sale-output" sub={`${fmtPrice(t.target)} × ${t.shares.toLocaleString()}`} />
         <Metric label="Total Fees" value={fmtMoney(fees)} testId="total-fees-output" sub="buy + sell" />
         <Metric label="Break-even" value={fmtPrice(breakEven(t))} testId="break-even-output" sub="sell price after fees" />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <p className="text-xs text-muted-foreground">Took this trade? Send these numbers straight to your ledger.</p>
+        <Button
+          data-testid="log-to-ledger-button"
+          disabled={t.entry <= 0 || t.shares <= 0}
+          onClick={() => {
+            savePrefill({
+              entry_price: String(t.entry),
+              exit_price: String(t.target),
+              shares: String(t.shares),
+              fees: String(Math.round(fees * 100) / 100),
+            });
+            navigate("/ledger");
+          }}
+        >
+          <NotebookPen className="size-4" /> Log to ledger
+        </Button>
       </div>
     </Panel>
   );
