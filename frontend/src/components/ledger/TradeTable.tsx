@@ -1,4 +1,4 @@
-import { AlertTriangle, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, Camera, Pencil, Trash2 } from "lucide-react";
 import { Panel } from "@/components/calc-ui";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtInt, fmtMoney, fmtPct, fmtPrice, fmtSignedMoney, tone } from "@/lib/calc";
@@ -56,6 +56,11 @@ export default function TradeTable({
                 <TableCell>
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold" data-testid="trade-row-ticker">{t.ticker}</span>
+                    {t.has_screenshot && (
+                      <span title="Has chart screenshot" data-testid="trade-row-screenshot-icon">
+                        <Camera className="size-3.5 text-primary" />
+                      </span>
+                    )}
                     {t.side === "short" && <span className="rounded bg-muted px-1 text-[10px] uppercase">short</span>}
                     {t.wash_sale_flag && (
                       <span

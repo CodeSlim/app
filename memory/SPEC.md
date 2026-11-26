@@ -31,4 +31,24 @@ ticker, setup, tag, date_from, date_to; GET /api/trades/meta; POST /api/trades; 
 Stats: total trades, wins/losses, win rate, avg winner/loser, largest gain/loss, gross/fees/net totals, realized, wash adj, adjusted realized,
 profit factor, week (Mon–Sun) & month P/L of server today, monthly/weekly buckets, equity curve. UI: stats grid, chart (Equity/Monthly/Weekly), filters bar, trade table (click row to edit), delete confirm dialog, CSV/Excel export.
 
-Seed: see memory/test_credentials.md (user A trades ABCD 2026-11-03 −252 flagged, ABCD 2026-11-20 +998 realized override 995, TSLA short 2026-10-15 +99).
+Seed: see memory/test_credentials.md
+
+## Chart screenshots (one per trade)
+PUT/GET/DELETE /api/trades/{id}/screenshot (multipart `file`, png/jpeg/webp/gif ≤ 8 MB). Stored in `trade_images` {trade_id,user_id,content_type,data}; trade.has_screenshot flag.
+UI: ScreenshotField in the trade dialog (click / drag / paste Ctrl+V, saved with the trade; lightbox); camera icon in table rows.
+
+## Setup Performance
+LedgerStats.by_setup / by_tag: [{name, trades, wins, losses, win_rate, net_pl, avg_pl}] (respect filters). UI PerformancePanel (By setup / By tag tabs).
+
+## Broker CSV import
+`lib/broker_import.py`: auto-detects Webull (Orders: Symbol,Side,Status,Filled,Avg Price,Filled Time), Schwab (Date,Action,Symbol,Quantity,Price,Fees & Comm),
+thinkorswim (Account Trade History section: Exec Time,Side,Qty,Symbol,Price; STOCK only); otherwise column mapping (kind fills|trades, remembered in localStorage per header set).
+Executions are paired per ticker flat→flat (avg entry/exit, long or short); still-open positions reported, not imported.
+POST /api/trades/import/preview (multipart file + optional `mapping` JSON) → preview with duplicate flags; POST /api/trades/import/commit {trades} → {inserted, duplicates_skipped}.
+Imported trades get tag "Imported" and note "Imported from <broker> CSV". Then Export → Excel gives the .xlsx.
+
+## Google Sheets journal sync
+Connection: GOOGLESHEETS_CONNECTION_ID in backend/.env (owner's Google account via Emergent connector; tokens via lib/connectors.py).
+Owner = ledger login whose email == app_settings{key:"sheet_sync"}.owner_email (default env SHEET_SYNC_OWNER_EMAIL = dcslim2012@gmail.com). Only the owner sees the SheetSyncCard.
+Endpoints: GET /api/sheet-sync, POST /enable[?recreate=true] (creates "Projection Pro Trade Journal" with tab "Trades"), /disable, /sync-now, PUT /owner {email}.
+After any trade create/update/delete/import (owner only, when enabled) the whole Trades tab is rewritten in a background task. Test accounts are NOT the owner — do not enable sync in tests (writes to the user's real Google Drive).

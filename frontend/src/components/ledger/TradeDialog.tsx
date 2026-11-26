@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError, apiPost, apiPut } from "@/lib/api";
+import { ApiError, apiDelete, apiPost, apiPut, apiUpload } from "@/lib/api";
+import ScreenshotField from "@/components/ledger/ScreenshotField";
+import type { ShotChange } from "@/components/ledger/ScreenshotField";
 import { fmtMoney, fmtPct, fmtSignedMoney, num, tone } from "@/lib/calc";
 import type { LedgerMeta, Side, Trade, TradeDraft, TradeIn } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
@@ -87,6 +89,7 @@ function TradeForm({
   const qc = useQueryClient();
   const [f, setF] = useState<Form>(() => initForm(editing, draft, today));
   const [newTag, setNewTag] = useState("");
+  const [shot, setShot] = useState<ShotChange>({ file: null, remove: false });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const entry = num(f.entry_price);
@@ -101,7 +104,21 @@ function TradeForm({
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(f.trade_date) && f.ticker.trim() !== "" && entry > 0 && exit >= 0 && shares > 0;
 
   const save = useMutation({
-    mutationFn: (body: TradeIn) => (editing ? apiPut<Trade>(`/trades/${editing.id}`, body) : apiPost<Trade>("/trades", body)),
+    mutationFn: async (body: TradeIn) => {
+      let t = editing ? await apiPut<Trade>(`/trades/${editing.id}`, body) : await apiPost<Trade>("/trades", body);
+      try {
+        if (shot.file) {
+          const form = new FormData();
+          form.append("file", shot.file);
+          t = await apiUpload<Trade>("PUT", `/trades/${t.id}/screenshot`, form);
+        } else if (shot.remove) {
+          t = await apiDelete<Trade>(`/trades/${t.id}/screenshot`);
+        }
+      } catch {
+        toast.error("Trade saved, but the screenshot didn't upload — try again from the trade");
+      }
+      return t;
+    },
     onSuccess: (t) => {
       qc.invalidateQueries({ queryKey: ["ledger"] });
       toast.success(editing ? "Trade updated" : `${t.ticker} logged — ${fmtSignedMoney(t.net_pl)}`);
@@ -321,6 +338,8 @@ function TradeForm({
             </div>
           </div>
         </div>
+
+        <ScreenshotField tradeId={editing?.id ?? null} hasExisting={Boolean(editing?.has_screenshot)} value={shot} onChange={setShot} />
 
         <div className="space-y-1.5">
           <Label htmlFor="trade-notes" className={lbl}>Trade Notes</Label>

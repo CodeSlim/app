@@ -58,6 +58,20 @@ export const apiPatch = <T>(path: string, body?: JsonBody) =>
   request<T>("PATCH", path, body ?? null);
 export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
 
+/** Multipart upload (FormData) with the auth header; the browser sets the boundary. */
+export async function apiUpload<T>(method: "POST" | "PUT", path: string, form: FormData): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { method, headers: await authHeaders(), body: form });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return (await res.json()) as T;
+}
+
+/** GET a binary endpoint (auth header attached) as a Blob. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const res = await fetch(`${BASE}${path}`, { headers: await authHeaders() });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return res.blob();
+}
+
 /** Download a file endpoint (auth header attached) and save it via a temporary link. */
 export async function apiDownload(path: string, fallbackName: string): Promise<void> {
   const res = await fetch(`${BASE}${path}`, { headers: await authHeaders() });

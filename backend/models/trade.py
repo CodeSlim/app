@@ -61,6 +61,7 @@ class Trade(TradeIn):
     realized_gain_loss: float = 0
     adjusted_realized: float = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    has_screenshot: bool = False
     # computed per request, not stored
     wash_sale_flag: bool = False
     wash_sale_suggested: float = 0
@@ -77,6 +78,16 @@ class EquityPoint(BaseModel):
     date: str
     net_pl: float
     cumulative: float
+
+
+class GroupPerf(BaseModel):
+    name: str
+    trades: int
+    wins: int
+    losses: int
+    win_rate: float
+    net_pl: float
+    avg_pl: float
 
 
 class LedgerStats(BaseModel):
@@ -102,9 +113,63 @@ class LedgerStats(BaseModel):
     weekly: list[Bucket]
     equity: list[EquityPoint]
     wash_sale_flags: int
+    by_setup: list[GroupPerf]
+    by_tag: list[GroupPerf]
 
 
 class LedgerMeta(BaseModel):
     setup_types: list[str]
     tags: list[str]
     tickers: list[str]
+
+
+class ImportMapping(BaseModel):
+    """Column names chosen by the user for an unrecognised CSV."""
+    kind: Literal["fills", "trades"]
+    date: str
+    symbol: str
+    side: Optional[str] = None
+    qty: Optional[str] = None
+    price: Optional[str] = None
+    entry: Optional[str] = None
+    exit: Optional[str] = None
+    shares: Optional[str] = None
+    fees: Optional[str] = None
+
+
+class ImportPreviewTrade(TradeIn):
+    duplicate: bool = False
+
+
+class ImportPreview(BaseModel):
+    format: str  # webull | schwab | thinkorswim | generic
+    headers: list[str]
+    needs_mapping: bool
+    guess: Optional[ImportMapping] = None
+    trades: list[ImportPreviewTrade]
+    open_positions: list[str]
+    skipped: int
+
+
+class ImportCommit(BaseModel):
+    trades: list[TradeIn] = Field(max_length=5000)
+
+
+class ImportResult(BaseModel):
+    inserted: int
+    duplicates_skipped: int
+
+
+class SheetSyncStatus(BaseModel):
+    available: bool  # Google Sheets connection configured for this app
+    is_owner: bool
+    owner_email: Optional[str] = None  # only shown to the owner
+    enabled: bool = False
+    spreadsheet_url: Optional[str] = None
+    last_synced_at: Optional[datetime] = None
+    last_error: Optional[str] = None
+    synced_rows: int = 0
+
+
+class SheetOwnerUpdate(BaseModel):
+    email: str = Field(min_length=3, max_length=200)

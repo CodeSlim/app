@@ -2,11 +2,14 @@ import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Show, useUser } from "@clerk/react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, FileText, Plus } from "lucide-react";
+import { FileSpreadsheet, FileText, FileUp, Plus } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import StatsGrid from "@/components/ledger/StatsGrid";
 import PnlChart from "@/components/ledger/PnlChart";
+import PerformancePanel from "@/components/ledger/PerformancePanel";
+import ImportDialog from "@/components/ledger/ImportDialog";
+import SheetSyncCard from "@/components/ledger/SheetSyncCard";
 import LedgerFiltersBar from "@/components/ledger/LedgerFiltersBar";
 import TradeTable from "@/components/ledger/TradeTable";
 import TradeDialog from "@/components/ledger/TradeDialog";
@@ -31,6 +34,7 @@ function LedgerBody() {
   }));
   const [toDelete, setToDelete] = useState<Trade | null>(null);
   const [exporting, setExporting] = useState<"csv" | "xlsx" | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const qs = filterQuery(filters);
 
   const trades = useQuery({
@@ -78,6 +82,9 @@ function LedgerBody() {
           </h2>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button data-testid="import-csv-button" variant="outline" onClick={() => setImportOpen(true)}>
+            <FileUp className="size-4" /> Import CSV
+          </Button>
           <Button data-testid="export-csv-button" variant="outline" onClick={() => exportFile("csv")} disabled={exporting !== null}>
             <FileText className="size-4" /> {exporting === "csv" ? "Exporting…" : "CSV"}
           </Button>
@@ -90,6 +97,8 @@ function LedgerBody() {
         </div>
       </div>
 
+      <SheetSyncCard />
+
       <LedgerFiltersBar filters={filters} onChange={setFilters} meta={meta.data} />
 
       {loadFailed && (
@@ -100,6 +109,8 @@ function LedgerBody() {
 
       <StatsGrid stats={loadFailed ? undefined : stats.data} />
       <PnlChart stats={loadFailed ? undefined : stats.data} />
+      <PerformancePanel stats={loadFailed ? undefined : stats.data} />
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <TradeTable
         trades={loadFailed ? [] : trades.data ?? []}
         loading={trades.isPending}

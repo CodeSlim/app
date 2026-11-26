@@ -24,6 +24,7 @@ export interface Trade extends TradeIn {
   realized_gain_loss: number;
   adjusted_realized: number;
   created_at: string;
+  has_screenshot: boolean;
   wash_sale_flag: boolean;
   wash_sale_suggested: number;
   wash_sale_related: string[];
@@ -64,6 +65,61 @@ export interface LedgerStats {
   weekly: Bucket[];
   equity: EquityPoint[];
   wash_sale_flags: number;
+  by_setup: GroupPerf[];
+  by_tag: GroupPerf[];
+}
+
+export interface GroupPerf {
+  name: string;
+  trades: number;
+  wins: number;
+  losses: number;
+  win_rate: number;
+  net_pl: number;
+  avg_pl: number;
+}
+
+export interface ImportMapping {
+  kind: "fills" | "trades";
+  date: string;
+  symbol: string;
+  side?: string | null;
+  qty?: string | null;
+  price?: string | null;
+  entry?: string | null;
+  exit?: string | null;
+  shares?: string | null;
+  fees?: string | null;
+}
+
+export interface ImportPreviewTrade extends TradeIn {
+  duplicate: boolean;
+}
+
+export interface ImportPreview {
+  format: "webull" | "schwab" | "thinkorswim" | "generic";
+  headers: string[];
+  needs_mapping: boolean;
+  guess: ImportMapping | null;
+  trades: ImportPreviewTrade[];
+  open_positions: string[];
+  skipped: number;
+}
+
+export interface ImportResult {
+  inserted: number;
+  duplicates_skipped: number;
+}
+
+export interface SheetSyncStatus {
+  available: boolean;
+  is_owner: boolean;
+  owner_email: string | null;
+  enabled: boolean;
+  spreadsheet_url: string | null;
+  last_synced_at: string | null;
+  last_error: string | null;
+  synced_rows: number;
 }
 
 export interface LedgerMeta {

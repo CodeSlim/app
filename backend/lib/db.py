@@ -24,6 +24,8 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("user_id", ASCENDING), ("trade_date", DESCENDING), ("created_at", DESCENDING)], name="user_date"),
         IndexModel([("user_id", ASCENDING), ("ticker", ASCENDING), ("trade_date", DESCENDING)], name="user_ticker_date"),
     ],
+    "trade_images": [IndexModel([("trade_id", ASCENDING), ("user_id", ASCENDING)], name="trade_user", unique=True)],
+    "app_settings": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
 }
 
 

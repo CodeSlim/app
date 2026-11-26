@@ -2,19 +2,26 @@
 
 import csv
 import io
+import json
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from openpyxl.styles import Font
+from pydantic import ValidationError
 
 from clerk_auth import require_user
+from lib import broker_import
 from lib.dates import today_iso
 from lib.db import db
-from models.trade import Bucket, EquityPoint, LedgerMeta, LedgerStats, Trade, TradeIn
+from models.trade import (
+    Bucket, EquityPoint, GroupPerf, ImportCommit, ImportMapping, ImportPreview, ImportPreviewTrade, ImportResult,
+    LedgerMeta, LedgerStats, Trade, TradeIn,
+)
+from routers import sheet_sync
 
 router = APIRouter()
 
@@ -103,6 +110,18 @@ def _week_start(s: str) -> str:
     return (d - timedelta(days=d.weekday())).strftime("%Y-%m-%d")
 
 
+def _groups(pairs: list[tuple[str, float]]) -> list[GroupPerf]:
+    acc: dict[str, list[float]] = defaultdict(list)
+    for name, net in pairs:
+        acc[name].append(net)
+    out = []
+    for name, nets in acc.items():
+        w, lo = sum(1 for n in nets if n > 0), sum(1 for n in nets if n < 0)
+        out.append(GroupPerf(name=name, trades=len(nets), wins=w, losses=lo, win_rate=round(w / len(nets) * 100, 2),
+                             net_pl=round(sum(nets), 2), avg_pl=round(sum(nets) / len(nets), 2)))
+    return sorted(out, key=lambda g: g.net_pl, reverse=True)
+
+
 def _stats(trades: list[Trade]) -> LedgerStats:
     today = today_iso()
     nets = [t.net_pl for t in trades]
@@ -144,6 +163,8 @@ def _stats(trades: list[Trade]) -> LedgerStats:
         weekly=[Bucket(period=k, net_pl=r2(sum(v)), trades=len(v)) for k, v in sorted(weekly.items())],
         equity=equity,
         wash_sale_flags=sum(1 for t in trades if t.wash_sale_flag),
+        by_setup=_groups([(t.setup_type or "Unspecified", t.net_pl) for t in trades]),
+        by_tag=_groups([(tag, t.net_pl) for t in trades for tag in t.tags]),
     )
 
 
@@ -186,27 +207,128 @@ async def trade_meta(user: dict = Depends(require_user)):
 
 
 @router.post("/trades", response_model=Trade, status_code=201)
-async def create_trade(body: TradeIn, user: dict = Depends(require_user)):
+async def create_trade(body: TradeIn, background: BackgroundTasks, user: dict = Depends(require_user)):
     trade = Trade(**body.model_dump(), **_compute(body))
     doc = trade.model_dump(exclude={"wash_sale_flag", "wash_sale_suggested", "wash_sale_related"})
     await db.trades.insert_one({**doc, "user_id": user["user_id"]})
+    background.add_task(sheet_sync.after_change, user["user_id"])
     return (await _flag_wash_sales(user["user_id"], [trade]))[0]
 
 
 @router.put("/trades/{id}", response_model=Trade)
-async def update_trade(id: str, body: TradeIn, user: dict = Depends(require_user)):
+async def update_trade(id: str, body: TradeIn, background: BackgroundTasks, user: dict = Depends(require_user)):
     update = {**body.model_dump(), **_compute(body)}
     res = await db.trades.update_one({"id": id, "user_id": user["user_id"]}, {"$set": update})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="Trade not found")
+    background.add_task(sheet_sync.after_change, user["user_id"])
     return (await _flag_wash_sales(user["user_id"], await _load({"id": id, "user_id": user["user_id"]})))[0]
 
 
 @router.delete("/trades/{id}", status_code=204)
-async def delete_trade(id: str, user: dict = Depends(require_user)):
+async def delete_trade(id: str, background: BackgroundTasks, user: dict = Depends(require_user)):
     res = await db.trades.delete_one({"id": id, "user_id": user["user_id"]})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Trade not found")
+    await db.trade_images.delete_one({"trade_id": id, "user_id": user["user_id"]})
+    background.add_task(sheet_sync.after_change, user["user_id"])
+
+
+# ---------- chart screenshot (one per trade) ----------
+IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+async def _own_trade(id: str, user_id: str) -> None:
+    if not await db.trades.find_one({"id": id, "user_id": user_id}, {"_id": 1}):
+        raise HTTPException(status_code=404, detail="Trade not found")
+
+
+@router.put("/trades/{id}/screenshot", response_model=Trade)
+async def upload_screenshot(id: str, file: UploadFile = File(...), user: dict = Depends(require_user)):
+    await _own_trade(id, user["user_id"])
+    if file.content_type not in IMAGE_TYPES:
+        raise HTTPException(status_code=415, detail="Upload a PNG, JPG, WEBP or GIF image")
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image must be 8 MB or smaller")
+    await db.trade_images.update_one(
+        {"trade_id": id, "user_id": user["user_id"]},
+        {"$set": {"trade_id": id, "user_id": user["user_id"], "content_type": file.content_type, "data": data,
+                  "size": len(data), "uploaded_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    await db.trades.update_one({"id": id}, {"$set": {"has_screenshot": True}})
+    return (await _flag_wash_sales(user["user_id"], await _load({"id": id, "user_id": user["user_id"]})))[0]
+
+
+@router.get("/trades/{id}/screenshot")
+async def get_screenshot(id: str, user: dict = Depends(require_user)):
+    doc = await db.trade_images.find_one({"trade_id": id, "user_id": user["user_id"]})
+    if not doc:
+        raise HTTPException(status_code=404, detail="No screenshot")
+    return Response(content=bytes(doc["data"]), media_type=doc["content_type"], headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.delete("/trades/{id}/screenshot", response_model=Trade)
+async def delete_screenshot(id: str, user: dict = Depends(require_user)):
+    await _own_trade(id, user["user_id"])
+    await db.trade_images.delete_one({"trade_id": id, "user_id": user["user_id"]})
+    await db.trades.update_one({"id": id}, {"$set": {"has_screenshot": False}})
+    return (await _flag_wash_sales(user["user_id"], await _load({"id": id, "user_id": user["user_id"]})))[0]
+
+
+# ---------- broker CSV import ----------
+MAX_CSV_BYTES = 5 * 1024 * 1024
+
+
+def _dupe_key(t: TradeIn) -> tuple:
+    return (t.trade_date, t.ticker, t.side, round(t.entry_price, 4), round(t.exit_price, 4), round(t.shares, 4))
+
+
+async def _existing_keys(user_id: str) -> set[tuple]:
+    docs = await db.trades.find(
+        {"user_id": user_id},
+        {"_id": 0, "trade_date": 1, "ticker": 1, "side": 1, "entry_price": 1, "exit_price": 1, "shares": 1},
+    ).to_list(20000)
+    return {(d["trade_date"], d["ticker"], d.get("side", "long"), round(d["entry_price"], 4), round(d["exit_price"], 4),
+             round(d["shares"], 4)) for d in docs}
+
+
+@router.post("/trades/import/preview", response_model=ImportPreview)
+async def import_preview(file: UploadFile = File(...), mapping: Optional[str] = Form(None), user: dict = Depends(require_user)):
+    raw = await file.read(MAX_CSV_BYTES + 1)
+    if len(raw) > MAX_CSV_BYTES:
+        raise HTTPException(status_code=413, detail="CSV must be 5 MB or smaller")
+    m = None
+    if mapping:
+        try:
+            m = ImportMapping(**json.loads(mapping))
+        except (ValueError, ValidationError):
+            raise HTTPException(status_code=422, detail="Invalid column mapping")
+    result = broker_import.parse(raw, m)
+    keys = await _existing_keys(user["user_id"])
+    result["trades"] = [ImportPreviewTrade(**t.model_dump(), duplicate=_dupe_key(t) in keys) for t in result["trades"]]
+    return ImportPreview(**result)
+
+
+@router.post("/trades/import/commit", response_model=ImportResult)
+async def import_commit(body: ImportCommit, background: BackgroundTasks, user: dict = Depends(require_user)):
+    keys = await _existing_keys(user["user_id"])
+    docs, dupes = [], 0
+    for t in body.trades:
+        k = _dupe_key(t)
+        if k in keys:
+            dupes += 1
+            continue
+        keys.add(k)
+        trade = Trade(**t.model_dump(), **_compute(t))
+        docs.append({**trade.model_dump(exclude={"wash_sale_flag", "wash_sale_suggested", "wash_sale_related"}),
+                     "user_id": user["user_id"]})
+    if docs:
+        await db.trades.insert_many(docs)
+        background.add_task(sheet_sync.after_change, user["user_id"])
+    return ImportResult(inserted=len(docs), duplicates_skipped=dupes)
 
 
 EXPORT_COLS = [
