@@ -130,10 +130,12 @@ def _stats(trades: list[Trade]) -> LedgerStats:
     monthly: dict[str, list[float]] = defaultdict(list)
     weekly: dict[str, list[float]] = defaultdict(list)
     daily: dict[str, float] = defaultdict(float)
+    daily_n: dict[str, int] = defaultdict(int)
     for t in trades:
         monthly[t.trade_date[:7]].append(t.net_pl)
         weekly[_week_start(t.trade_date)].append(t.net_pl)
         daily[t.trade_date] += t.net_pl
+        daily_n[t.trade_date] += 1
     equity, cum = [], 0.0
     for day in sorted(daily):
         cum += daily[day]
@@ -161,6 +163,7 @@ def _stats(trades: list[Trade]) -> LedgerStats:
         today=today,
         monthly=[Bucket(period=k, net_pl=r2(sum(v)), trades=len(v)) for k, v in sorted(monthly.items())],
         weekly=[Bucket(period=k, net_pl=r2(sum(v)), trades=len(v)) for k, v in sorted(weekly.items())],
+        daily=[Bucket(period=k, net_pl=r2(v), trades=daily_n[k]) for k, v in sorted(daily.items())],
         equity=equity,
         wash_sale_flags=sum(1 for t in trades if t.wash_sale_flag),
         by_setup=_groups([(t.setup_type or "Unspecified", t.net_pl) for t in trades]),

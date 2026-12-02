@@ -63,6 +63,7 @@ export interface LedgerStats {
   today: string;
   monthly: Bucket[];
   weekly: Bucket[];
+  daily: Bucket[];
   equity: EquityPoint[];
   wash_sale_flags: number;
   by_setup: GroupPerf[];
@@ -109,6 +110,23 @@ export interface ImportPreview {
 export interface ImportResult {
   inserted: number;
   duplicates_skipped: number;
+}
+
+export interface RecapStatus {
+  is_owner: boolean;
+  available: boolean;
+  enabled: boolean;
+  to_email: string | null;
+  schedule: string;
+  last_sent_at: string | null;
+  last_result: string | null;
+}
+
+export interface RecapPreview {
+  date: string;
+  subject: string;
+  html: string;
+  trades: number;
 }
 
 export interface SheetSyncStatus {

@@ -52,3 +52,20 @@ Connection: GOOGLESHEETS_CONNECTION_ID in backend/.env (owner's Google account v
 Owner = ledger login whose email == app_settings{key:"sheet_sync"}.owner_email (default env SHEET_SYNC_OWNER_EMAIL = dcslim2012@gmail.com). Only the owner sees the SheetSyncCard.
 Endpoints: GET /api/sheet-sync, POST /enable[?recreate=true] (creates "Projection Pro Trade Journal" with tab "Trades"), /disable, /sync-now, PUT /owner {email}.
 After any trade create/update/delete/import (owner only, when enabled) the whole Trades tab is rewritten in a background task. Test accounts are NOT the owner — do not enable sync in tests (writes to the user's real Google Drive).
+
+## Calculator defaults
+All calculator + share-sizer inputs start empty (placeholder 0.00 / 0) with "Clear" buttons; presets still fill examples. Money formatters never show "-$0.00".
+
+## Google Sheet "Monthly Summary" tab
+Written on every sync with the Trades tab: Month, Trades, Wins, Losses, Win Rate %, Gross, Fees, Net, Best Setup (+net), Largest Gain/Loss, plus an All-time row. Tab auto-created for older sheets.
+
+## Trade Review Mode
+Ledger "Review" button → full-screen portal (ReviewMode.tsx) over the currently filtered trades, oldest→newest; ←/→ (or j/k), E = edit, Esc = close; chart screenshot + stats + notes. Quick range chips in the filter bar: Today / This week / Last week / This month (server today, APP_TZ=America/New_York).
+
+## Trading Days calendar
+LedgerStats.daily [{period: YYYY-MM-DD, net_pl, trades}]. CalendarHeatmap: Mon-first month grid, green/red intensity by size, weekly totals column, month summary (green/red days, best/worst); click a day → filters to that day.
+
+## Daily recap email (Gmail connector)
+GMAIL_CONNECTION_ID, RECAP_TO_EMAIL (default dcslim2012@gmail.com), WEBHOOK_CRON_SECRET in backend/.env. `.emergent/crons.yml` daily-recap: "0 20 * * 1-5" America/New_York → POST /api/cron/daily-recap (Bearer secret, idempotent via cron_runs.run_id, background task).
+Recaps the journal owner's (sheet_sync owner_email) trades for the ET day; skipped when none. app_settings{key:"daily_recap"}: enabled, to_email, last_sent_at, last_sent_date, last_result.
+Owner endpoints: GET/PUT /api/recap, GET /api/recap/preview?date=, POST /api/recap/send-now?date= (sends a real email — never call in tests). RecapCard (owner only): on/off switch, preview (iframe), send now, change recipient.

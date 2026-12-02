@@ -59,7 +59,10 @@ def _friendly(e: Exception) -> str:
 async def _create_sheet() -> tuple[str, str]:
     r = await call_provider(_conn(), "POST", SHEETS, json={
         "properties": {"title": "Projection Pro Trade Journal"},
-        "sheets": [{"properties": {"title": TAB, "gridProperties": {"frozenRowCount": 1}}}],
+        "sheets": [
+            {"properties": {"title": TAB, "gridProperties": {"frozenRowCount": 1}}},
+            {"properties": {"title": "Monthly Summary", "gridProperties": {"frozenRowCount": 1}}},
+        ],
     })
     if r.status_code >= 300:
         raise RuntimeError(f"Could not create the Google Sheet ({r.status_code}).")
@@ -67,26 +70,59 @@ async def _create_sheet() -> tuple[str, str]:
     return body["spreadsheetId"], body["spreadsheetUrl"]
 
 
-async def _write_all(spreadsheet_id: str, user_id: str) -> int:
-    from routers.trades import EXPORT_COLS, _filtered, _row  # lazy: trades imports this module
+SUMMARY_TAB = "Monthly Summary"
+SUMMARY_COLS = ["Month", "Trades", "Wins", "Losses", "Win Rate %", "Gross P/L", "Fees", "Net P/L", "Best Setup",
+                "Best Setup Net P/L", "Largest Gain", "Largest Loss"]
 
-    trades = await _filtered(user_id, {"ticker": None, "setup": None, "tag": None, "date_from": None, "date_to": None})
-    values = [[c for c, _ in EXPORT_COLS]] + [_row(t) for t in trades]
-    rng = quote(f"'{TAB}'!A:Z", safe="")
+
+def monthly_summary(trades: list) -> list[list]:
+    """One row per month (newest first) + a total row."""
+    by_month: dict[str, list] = {}
+    for t in trades:
+        by_month.setdefault(t.trade_date[:7], []).append(t)
+
+    def row(label: str, ts: list) -> list:
+        nets = [t.net_pl for t in ts]
+        wins, losses = sum(1 for n in nets if n > 0), sum(1 for n in nets if n < 0)
+        setups: dict[str, float] = {}
+        for t in ts:
+            if t.setup_type:
+                setups[t.setup_type] = setups.get(t.setup_type, 0) + t.net_pl
+        best = max(setups.items(), key=lambda kv: kv[1]) if setups else ("", 0)
+        return [label, len(ts), wins, losses, round(wins / len(ts) * 100, 1) if ts else 0,
+                round(sum(t.gross_pl for t in ts), 2), round(sum(t.fees for t in ts), 2), round(sum(nets), 2),
+                best[0], round(best[1], 2) if best[0] else "", round(max(nets), 2) if nets and max(nets) > 0 else "",
+                round(min(nets), 2) if nets and min(nets) < 0 else ""]
+
+    rows = [row(m, by_month[m]) for m in sorted(by_month, reverse=True)]
+    return [SUMMARY_COLS] + rows + ([[]] + [row("All time", trades)] if trades else [])
+
+
+async def _write_tab(spreadsheet_id: str, tab: str, values: list[list]) -> None:
+    rng = quote(f"'{tab}'!A:Z", safe="")
     r = await call_provider(_conn(), "POST", f"{SHEETS}/{spreadsheet_id}/values/{rng}:clear")
     if r.status_code == 404:
         raise RuntimeError("The journal sheet was deleted or moved — click 'Create new sheet'.")
-    if r.status_code == 400:  # tab renamed/removed: add it back
-        await call_provider(_conn(), "POST", f"{SHEETS}/{spreadsheet_id}:batchUpdate",
-                            json={"requests": [{"addSheet": {"properties": {"title": TAB}}}]})
+    if r.status_code == 400:  # tab missing (renamed/removed or older sheet): add it
+        await call_provider(_conn(), "POST", f"{SHEETS}/{spreadsheet_id}:batchUpdate", json={
+            "requests": [{"addSheet": {"properties": {"title": tab, "gridProperties": {"frozenRowCount": 1}}}}]})
     elif r.status_code == 403:
         raise RuntimeError("The connected Google account can't edit the journal sheet.")
     elif r.status_code >= 300:
         raise RuntimeError(f"Google Sheets error ({r.status_code}).")
-    r = await call_provider(_conn(), "PUT", f"{SHEETS}/{spreadsheet_id}/values/{quote(f'{TAB}!A1', safe='')}",
+    a1 = quote(f"'{tab}'!A1", safe="")
+    r = await call_provider(_conn(), "PUT", f"{SHEETS}/{spreadsheet_id}/values/{a1}",
                             params={"valueInputOption": "USER_ENTERED"}, json={"values": values})
     if r.status_code >= 300:
-        raise RuntimeError(f"Google Sheets error while writing ({r.status_code}).")
+        raise RuntimeError(f"Google Sheets error while writing {tab} ({r.status_code}).")
+
+
+async def _write_all(spreadsheet_id: str, user_id: str) -> int:
+    from routers.trades import EXPORT_COLS, _filtered, _row  # lazy: trades imports this module
+
+    trades = await _filtered(user_id, {"ticker": None, "setup": None, "tag": None, "date_from": None, "date_to": None})
+    await _write_tab(spreadsheet_id, TAB, [[c for c, _ in EXPORT_COLS]] + [_row(t) for t in trades])
+    await _write_tab(spreadsheet_id, SUMMARY_TAB, monthly_summary(trades))
     return len(trades)
 
 

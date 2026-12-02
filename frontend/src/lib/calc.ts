@@ -130,10 +130,12 @@ const usd2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD"
 const usd4 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
-export const fmtMoney = (n: number) => usd2.format(n);
-export const fmtPrice = (n: number) => usd4.format(n);
+// Round away float dust so zero never renders as "-$0.00".
+const z = (n: number) => (Math.abs(n) < 0.005 ? 0 : n);
+export const fmtMoney = (n: number) => usd2.format(z(n));
+export const fmtPrice = (n: number) => usd4.format(z(n));
 export const fmtInt = (n: number) => int.format(n);
-export const fmtSignedMoney = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + usd2.format(Math.abs(n));
+export const fmtSignedMoney = (n: number) => (z(n) > 0 ? "+" : z(n) < 0 ? "−" : "") + usd2.format(Math.abs(z(n)));
 export const fmtSignedPrice = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + usd4.format(Math.abs(n));
-export const fmtPct = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%";
+export const fmtPct = (n: number) => (z(n) > 0 ? "+" : z(n) < 0 ? "−" : "") + Math.abs(z(n)).toFixed(2) + "%";
 export const tone = (n: number) => (n > 0 ? "text-profit" : n < 0 ? "text-loss" : "text-muted-foreground");

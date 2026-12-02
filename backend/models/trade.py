@@ -111,6 +111,7 @@ class LedgerStats(BaseModel):
     today: str
     monthly: list[Bucket]
     weekly: list[Bucket]
+    daily: list[Bucket]  # period = YYYY-MM-DD
     equity: list[EquityPoint]
     wash_sale_flags: int
     by_setup: list[GroupPerf]
@@ -173,3 +174,25 @@ class SheetSyncStatus(BaseModel):
 
 class SheetOwnerUpdate(BaseModel):
     email: str = Field(min_length=3, max_length=200)
+
+
+class RecapStatus(BaseModel):
+    is_owner: bool
+    available: bool  # Gmail connected
+    enabled: bool = True
+    to_email: Optional[str] = None
+    schedule: str = "Weekdays at 8:00 PM Eastern"
+    last_sent_at: Optional[datetime] = None
+    last_result: Optional[str] = None
+
+
+class RecapPreview(BaseModel):
+    date: str
+    subject: str
+    html: str
+    trades: int
+
+
+class RecapSettingsUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    to_email: Optional[str] = Field(default=None, max_length=200)

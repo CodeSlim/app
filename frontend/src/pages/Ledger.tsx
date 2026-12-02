@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Show, useUser } from "@clerk/react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, FileText, FileUp, Plus } from "lucide-react";
+import { FileSpreadsheet, FileText, FileUp, PlayCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
+import CalendarHeatmap from "@/components/ledger/CalendarHeatmap";
+import RecapCard from "@/components/ledger/RecapCard";
+import ReviewMode from "@/components/ledger/ReviewMode";
 import StatsGrid from "@/components/ledger/StatsGrid";
 import PnlChart from "@/components/ledger/PnlChart";
 import PerformancePanel from "@/components/ledger/PerformancePanel";
@@ -35,6 +38,7 @@ function LedgerBody() {
   const [toDelete, setToDelete] = useState<Trade | null>(null);
   const [exporting, setExporting] = useState<"csv" | "xlsx" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const qs = filterQuery(filters);
 
   const trades = useQuery({
@@ -82,6 +86,14 @@ function LedgerBody() {
           </h2>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button
+            data-testid="review-mode-button"
+            variant="outline"
+            disabled={!trades.data?.length || loadFailed}
+            onClick={() => setReviewing(true)}
+          >
+            <PlayCircle className="size-4" /> Review
+          </Button>
           <Button data-testid="import-csv-button" variant="outline" onClick={() => setImportOpen(true)}>
             <FileUp className="size-4" /> Import CSV
           </Button>
@@ -98,8 +110,9 @@ function LedgerBody() {
       </div>
 
       <SheetSyncCard />
+      <RecapCard today={stats.data?.today} />
 
-      <LedgerFiltersBar filters={filters} onChange={setFilters} meta={meta.data} />
+      <LedgerFiltersBar filters={filters} onChange={setFilters} meta={meta.data} today={stats.data?.today} />
 
       {loadFailed && (
         <p data-testid="ledger-load-error" className="rounded-lg border border-loss/40 bg-loss-soft px-4 py-3 text-sm text-loss">
@@ -110,6 +123,20 @@ function LedgerBody() {
       <StatsGrid stats={loadFailed ? undefined : stats.data} />
       <PnlChart stats={loadFailed ? undefined : stats.data} />
       <PerformancePanel stats={loadFailed ? undefined : stats.data} />
+      <CalendarHeatmap
+        stats={loadFailed ? undefined : stats.data}
+        onPickDay={(day) => setFilters((f) => ({ ...f, date_from: day, date_to: day }))}
+      />
+      {reviewing && (
+        <ReviewMode
+          trades={trades.data ?? []}
+          onClose={() => setReviewing(false)}
+          onEdit={(t) => {
+            setReviewing(false);
+            setDialog({ open: true, editing: t, draft: null });
+          }}
+        />
+      )}
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
       <TradeTable
         trades={loadFailed ? [] : trades.data ?? []}

@@ -52,6 +52,7 @@ export function NumField({
   suffix,
   step = "0.01",
   hint,
+  placeholder,
 }: {
   id: string;
   label: string;
@@ -61,6 +62,7 @@ export function NumField({
   suffix?: string;
   step?: string;
   hint?: string;
+  placeholder?: string;
 }) {
   return (
     <div className="space-y-1.5">
@@ -80,6 +82,7 @@ export function NumField({
           inputMode="decimal"
           min="0"
           step={step}
+          placeholder={placeholder ?? (step === "1" ? "0" : "0.00")}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className={cn(

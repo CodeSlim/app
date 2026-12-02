@@ -12,7 +12,7 @@ import type { TradeInputs as Trade } from "@/lib/calc";
 import { useThemeMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-const DEFAULT_FORM: TradeForm = { entry: "1.03", target: "1.25", stop: "0.98", shares: "5000", fee: "0", feeMode: "flat" };
+const DEFAULT_FORM: TradeForm = { entry: "", target: "", stop: "", shares: "", fee: "", feeMode: "flat" };
 
 export default function Home() {
   const { mode, setMode, resolved } = useThemeMode();

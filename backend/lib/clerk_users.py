@@ -8,6 +8,19 @@ import httpx
 _cache: dict[str, tuple[str, float]] = {}
 
 
+async def user_id_for_email(email: str) -> str:
+    """Clerk user id for an email address, or "" if no such account."""
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.get(
+            "https://api.clerk.com/v1/users",
+            params={"email_address": email},
+            headers={"Authorization": f"Bearer {os.environ.get('CLERK_SECRET_KEY', '')}", "User-Agent": "emergent-clerk-auth"},
+        )
+    if r.status_code != 200 or not r.json():
+        return ""
+    return r.json()[0]["id"]
+
+
 async def user_email(user_id: str) -> str:
     hit = _cache.get(user_id)
     if hit and time.time() - hit[1] < 600:

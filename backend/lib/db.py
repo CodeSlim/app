@@ -26,6 +26,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "trade_images": [IndexModel([("trade_id", ASCENDING), ("user_id", ASCENDING)], name="trade_user", unique=True)],
     "app_settings": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
+    "cron_runs": [
+        IndexModel([("run_id", ASCENDING)], name="run_id", unique=True),
+        IndexModel([("at", ASCENDING)], name="at_ttl", expireAfterSeconds=60 * 60 * 24 * 30),
+    ],
 }
 
 

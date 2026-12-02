@@ -20,6 +20,7 @@ from lib.db import client, db, ensure_indexes
 from clerk_auth import clerk_router
 from routers.trades import router as trades_router
 from routers.sheet_sync import router as sheet_sync_router
+from routers.recap import router as recap_router
 
 
 # Startup runs before the yield, shutdown after it. Add your own setup/teardown here.
@@ -69,6 +70,7 @@ async def get_status_checks():
 # Include the router in the main app
 api_router.include_router(trades_router)
 api_router.include_router(sheet_sync_router)
+api_router.include_router(recap_router)
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
 app.include_router(api_router)
 

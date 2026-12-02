@@ -1,3 +1,4 @@
+import { RotateCcw } from "lucide-react";
 import { NumField, Panel } from "@/components/calc-ui";
 import type { FeeMode } from "@/lib/calc";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,20 @@ export default function TradeInputs({ form, onChange }: { form: TradeForm; onCha
   const set = (k: keyof TradeForm) => (v: string) => onChange({ ...form, [k]: v });
 
   return (
-    <Panel title="Trade Inputs" kicker="01 · Parameters" testId="trade-inputs-panel">
+    <Panel
+      title="Trade Inputs"
+      kicker="01 · Parameters"
+      testId="trade-inputs-panel"
+      action={
+        <button
+          data-testid="trade-inputs-clear-button"
+          onClick={() => onChange({ entry: "", target: "", stop: "", shares: "", fee: "", feeMode: form.feeMode })}
+          className="flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-[border-color,color] duration-150 hover:border-primary hover:text-foreground"
+        >
+          <RotateCcw className="size-3" /> Clear
+        </button>
+      }
+    >
       <div className="mb-5 flex flex-wrap gap-2">
         {PRESETS.map((p, i) => (
           <button

@@ -1,0 +1,9 @@
+crons:
+  - name: daily-recap
+    description: "Emails the day's trades, net P/L and win rate to the journal owner at 8 PM Eastern on weekdays"
+    cron: "0 20 * * 1-5"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/daily-recap"
+    method: POST
+    enabled: true
