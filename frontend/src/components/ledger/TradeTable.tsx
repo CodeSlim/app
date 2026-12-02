@@ -74,7 +74,7 @@ export default function TradeTable({
                   </div>
                 </TableCell>
                 <TableCell className="text-right">{fmtPrice(t.entry_price)}</TableCell>
-                <TableCell className="text-right">{fmtPrice(t.exit_price)}</TableCell>
+                <TableCell className="text-right">{t.exit_price === null ? "—" : fmtPrice(t.exit_price)}</TableCell>
                 <TableCell className="text-right">{fmtInt(t.shares)}</TableCell>
                 <TableCell className={cn("text-right", tone(t.gross_pl))}>{fmtSignedMoney(t.gross_pl)}</TableCell>
                 <TableCell className="text-right text-muted-foreground">{fmtMoney(t.fees)}</TableCell>

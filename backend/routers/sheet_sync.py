@@ -78,6 +78,7 @@ SUMMARY_COLS = ["Month", "Trades", "Wins", "Losses", "Win Rate %", "Gross P/L", 
 def monthly_summary(trades: list) -> list[list]:
     """One row per month (newest first) + a total row."""
     by_month: dict[str, list] = {}
+    trades = [t for t in trades if t.status == "closed"]  # realized only
     for t in trades:
         by_month.setdefault(t.trade_date[:7], []).append(t)
 

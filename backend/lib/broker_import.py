@@ -200,36 +200,53 @@ def pair_fills(fills: list[Fill], source: str) -> tuple[list[TradeIn], list[str]
     for sym, fs in by_sym.items():
         fs.sort(key=lambda f: (f.dt, f.order))
         pos, side = 0.0, "long"
-        o_qty = o_cost = c_qty = c_proc = fees = 0.0
+        o_qty = o_cost = c_qty = c_proc = o_fees = c_fees = 0.0
+        first_dt = last_close = None
         for f in fs:
             rem, fps = f.qty, (f.fees / f.qty if f.qty else 0)
             while rem > 1e-9:
                 if pos <= 1e-9:
                     side = "long" if f.side == "buy" else "short"
-                    pos = o_qty = o_cost = c_qty = c_proc = fees = 0.0
+                    pos = o_qty = o_cost = c_qty = c_proc = o_fees = c_fees = 0.0
+                    first_dt, last_close = f.dt, None
                 opening = (side == "long") == (f.side == "buy")
                 if opening:
                     o_qty += rem
                     o_cost += rem * f.price
-                    fees += fps * rem
+                    o_fees += fps * rem
                     pos += rem
                     rem = 0
                 else:
                     q = min(rem, pos)
                     c_qty += q
                     c_proc += q * f.price
-                    fees += fps * q
+                    c_fees += fps * q
                     pos -= q
                     rem -= q
+                    last_close = f.dt
                     if pos <= 1e-9:
                         pos = 0
                         trades.append(TradeIn(
                             trade_date=f.dt.strftime("%Y-%m-%d"), ticker=sym, side=side,  # type: ignore[arg-type]
                             entry_price=round(o_cost / o_qty, 4), exit_price=round(c_proc / c_qty, 4),
-                            shares=round(c_qty, 4), fees=round(fees, 2), notes=f"Imported from {source} CSV",
+                            opened_date=first_dt.strftime("%Y-%m-%d") if first_dt else None,
+                            shares=round(c_qty, 4), fees=round(o_fees + c_fees, 2), notes=f"Imported from {source} CSV",
                         ))
-        if pos > 1e-9:
-            open_left.append(f"{sym} {'long' if side == 'long' else 'short'} {pos:g} sh still open")
+        if pos > 1e-9 and first_dt:
+            avg_entry = round(o_cost / o_qty, 4)
+            opened = first_dt.strftime("%Y-%m-%d")
+            if c_qty > 1e-9 and last_close:  # partly sold: that part is realized
+                trades.append(TradeIn(
+                    trade_date=last_close.strftime("%Y-%m-%d"), ticker=sym, side=side,  # type: ignore[arg-type]
+                    entry_price=avg_entry, exit_price=round(c_proc / c_qty, 4), opened_date=opened,
+                    shares=round(c_qty, 4), fees=round(o_fees * c_qty / o_qty + c_fees, 2), notes=f"Imported from {source} CSV",
+                ))
+            trades.append(TradeIn(
+                trade_date=opened, ticker=sym, side=side, status="open", entry_price=avg_entry,  # type: ignore[arg-type]
+                opened_date=opened, shares=round(pos, 4), fees=round(o_fees * pos / o_qty, 2),
+                notes=f"Imported from {source} CSV (still open)",
+            ))
+            open_left.append(f"{sym} {side} {pos:g} sh")
     trades.sort(key=lambda t: t.trade_date, reverse=True)
     return trades, open_left
 

@@ -44,7 +44,7 @@ const FIELDS: Record<ImportMapping["kind"], { key: keyof ImportMapping; label: s
   ],
 };
 
-const net = (t: TradeIn) => (t.exit_price - t.entry_price) * t.shares * (t.side === "long" ? 1 : -1) - t.fees;
+const net = (t: TradeIn) => (t.exit_price === null ? 0 : (t.exit_price - t.entry_price) * t.shares * (t.side === "long" ? 1 : -1) - t.fees);
 
 function loadMapping(headers: string[]): ImportMapping | null {
   try {
@@ -233,7 +233,7 @@ export default function ImportDialog({ open, onOpenChange }: { open: boolean; on
             <>
               {(preview.open_positions.length > 0 || preview.skipped > 0) && (
                 <div data-testid="import-notes" className="space-y-1 rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">
-                  {preview.open_positions.length > 0 && <p>Still open, not imported: {preview.open_positions.join(" · ")}</p>}
+                  {preview.open_positions.length > 0 && <p>Still open — imported as OPEN positions (not in realized stats): {preview.open_positions.join(" · ")}</p>}
                   {preview.skipped > 0 && <p>{preview.skipped} row(s) skipped (cancelled orders, dividends, options or unreadable rows).</p>}
                 </div>
               )}
@@ -288,10 +288,10 @@ export default function ImportDialog({ open, onOpenChange }: { open: boolean; on
                           {t.duplicate && <span className="ml-1 rounded bg-warn/15 px-1 text-[10px] uppercase text-warn">in ledger</span>}
                         </TableCell>
                         <TableCell className="text-right">{fmtPrice(t.entry_price)}</TableCell>
-                        <TableCell className="text-right">{fmtPrice(t.exit_price)}</TableCell>
+                        <TableCell className="text-right">{t.exit_price === null ? <span className="rounded bg-primary/15 px-1 text-[10px] font-semibold uppercase text-primary">open</span> : fmtPrice(t.exit_price)}</TableCell>
                         <TableCell className="text-right">{fmtInt(t.shares)}</TableCell>
                         <TableCell className="text-right">{fmtMoney(t.fees)}</TableCell>
-                        <TableCell className={cn("text-right font-semibold", tone(net(t)))}>{fmtSignedMoney(net(t))}</TableCell>
+                        <TableCell className={cn("text-right font-semibold", tone(net(t)))}>{t.status === "open" ? "—" : fmtSignedMoney(net(t))}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

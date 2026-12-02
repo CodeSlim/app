@@ -72,16 +72,17 @@ export default function ProjectionCard({ t }: { t: TradeInputs }) {
         <Metric label="Break-even" value={fmtPrice(breakEven(t))} testId="break-even-output" sub="sell price after fees" />
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <p className="text-xs text-muted-foreground">Took this trade? Send these numbers straight to your ledger.</p>
+        <p className="text-xs text-muted-foreground">Took this trade? Log it as an open position in your ledger.</p>
         <Button
           data-testid="log-to-ledger-button"
           disabled={t.entry <= 0 || t.shares <= 0}
           onClick={() => {
             savePrefill({
               entry_price: String(t.entry),
-              exit_price: String(t.target),
+              exit_price: t.target > 0 ? String(t.target) : "",
               shares: String(t.shares),
-              fees: String(Math.round(fees * 100) / 100),
+              fees: String(Math.round(sideFee(t, t.entry) * 100) / 100),
+              status: "open",
             });
             navigate("/ledger");
           }}

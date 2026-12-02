@@ -129,7 +129,7 @@ export default function ReviewMode({
           <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 font-mono text-sm tabular-nums">
             {[
               ["Entry", fmtPrice(t.entry_price)],
-              ["Exit", fmtPrice(t.exit_price)],
+              ["Exit", t.exit_price === null ? "—" : fmtPrice(t.exit_price)],
               ["Shares", fmtInt(t.shares)],
               ["Fees", fmtMoney(t.fees)],
               ["Gross P/L", fmtSignedMoney(t.gross_pl)],

@@ -1,12 +1,16 @@
 // Hand-written mirrors of backend/models/trade.py — keep in sync.
 export type Side = "long" | "short";
+export type TradeStatus = "open" | "closed";
 
 export interface TradeIn {
   trade_date: string;
   ticker: string;
   side: Side;
+  status: TradeStatus;
   entry_price: number;
-  exit_price: number;
+  exit_price: number | null;
+  current_price: number | null;
+  opened_date: string | null;
   shares: number;
   fees: number;
   realized_override: number | null;
@@ -23,6 +27,9 @@ export interface Trade extends TradeIn {
   return_pct: number;
   realized_gain_loss: number;
   adjusted_realized: number;
+  unrealized_pl: number | null;
+  unrealized_pct: number | null;
+  market_value: number | null;
   created_at: string;
   has_screenshot: boolean;
   wash_sale_flag: boolean;
@@ -68,6 +75,23 @@ export interface LedgerStats {
   wash_sale_flags: number;
   by_setup: GroupPerf[];
   by_tag: GroupPerf[];
+  open_positions: number;
+  open_priced: number;
+  open_cost_basis: number;
+  open_market_value: number;
+  total_unrealized_pl: number;
+}
+
+export interface CloseRequest {
+  shares: number;
+  exit_price: number;
+  close_date: string;
+  fees: number;
+}
+
+export interface CloseResult {
+  closed: Trade;
+  remaining: Trade | null;
 }
 
 export interface GroupPerf {
@@ -169,6 +193,7 @@ export interface TradeDraft {
   exit_price: string;
   shares: string;
   fees: string;
+  status?: TradeStatus;
 }
 
 const PREFILL_KEY = "ledger-prefill";

@@ -61,12 +61,14 @@ async def build_recap(user_id: str, day: str) -> RecapPreview | None:
     from routers.trades import _filtered  # lazy: avoid import cycle
 
     empty = {"ticker": None, "setup": None, "tag": None}
-    trades = await _filtered(user_id, {**empty, "date_from": day, "date_to": day})
+    trades = await _filtered(user_id, {**empty, "date_from": day, "date_to": day, "status": "closed"})
     if not trades:
         return None
     d = datetime.strptime(day, "%Y-%m-%d")
-    week = await _filtered(user_id, {**empty, "date_from": (d - timedelta(days=d.weekday())).strftime("%Y-%m-%d"), "date_to": day})
-    month = await _filtered(user_id, {**empty, "date_from": day[:8] + "01", "date_to": day})
+    week = await _filtered(user_id, {**empty, "date_from": (d - timedelta(days=d.weekday())).strftime("%Y-%m-%d"), "date_to": day, "status": "closed"})
+    month = await _filtered(user_id, {**empty, "date_from": day[:8] + "01", "date_to": day, "status": "closed"})
+    opens = await _filtered(user_id, {**empty, "date_from": None, "date_to": None, "status": "open"})
+    unreal = sum(t.unrealized_pl or 0 for t in opens)
     nets = [t.net_pl for t in trades]
     net, wins = sum(nets), sum(1 for n in nets if n > 0)
     win_rate = wins / len(trades) * 100
@@ -101,6 +103,8 @@ async def build_recap(user_id: str, day: str) -> RecapPreview | None:
 {tile("Net P/L", _money(net), _color(net))}{tile("Trades", str(len(trades)))}{tile("Win rate", f"{win_rate:.0f}%")}
 </tr><tr>
 {tile("Week to date", _money(wk), _color(wk))}{tile("Month to date", _money(mo), _color(mo))}{tile("Fees", f"${sum(t.fees for t in trades):,.2f}")}
+</tr><tr>
+{tile(f"Open positions", str(len(opens)))}{tile("Unrealized P/L", _money(unreal), _color(unreal))}<td></td>
 </tr></table>
 <p style="margin:16px 0 6px;color:#475569">Best: <b>{html.escape(best.ticker)}</b> {_money(best.net_pl)} · Worst: <b>{html.escape(worst.ticker)}</b> {_money(worst.net_pl)}</p>
 <table style="width:100%;border-collapse:collapse;font-size:13px">

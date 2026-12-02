@@ -69,3 +69,12 @@ LedgerStats.daily [{period: YYYY-MM-DD, net_pl, trades}]. CalendarHeatmap: Mon-f
 GMAIL_CONNECTION_ID, RECAP_TO_EMAIL (default dcslim2012@gmail.com), WEBHOOK_CRON_SECRET in backend/.env. `.emergent/crons.yml` daily-recap: "0 20 * * 1-5" America/New_York → POST /api/cron/daily-recap (Bearer secret, idempotent via cron_runs.run_id, background task).
 Recaps the journal owner's (sheet_sync owner_email) trades for the ET day; skipped when none. app_settings{key:"daily_recap"}: enabled, to_email, last_sent_at, last_sent_date, last_result.
 Owner endpoints: GET/PUT /api/recap, GET /api/recap/preview?date=, POST /api/recap/send-now?date= (sends a real email — never call in tests). RecapCard (owner only): on/off switch, preview (iframe), send now, change recipient.
+
+## Open positions (realized vs unrealized)
+Trade.status "open"|"closed" (missing → closed). Open: exit_price null, current_price (manual mark), opened_date; computed unrealized_pl = (current−entry)*shares*(±1) (fees excluded), unrealized_pct, market_value; gross/net/realized = 0.
+ALL realized stats (totals, win rate, avg/largest, week/month, charts, calendar, setup/tag performance, sheet Monthly Summary, recap) use CLOSED trades only.
+Stats extra: open_positions, open_priced, open_cost_basis, open_market_value, total_unrealized_pl (open positions ignore date filters).
+Endpoints: GET /api/trades?status=open|closed; PATCH /api/trades/{id}/price {current_price}; POST /api/trades/{id}/close {shares, exit_price, close_date, fees} → {closed, remaining}.
+Partial close → new CLOSED record (proportional entry fees + closing fees, opened_date kept), open record keeps the rest; full close converts the open record itself. 400 if already closed, 422 if shares > open.
+Calculator "Log to ledger" prefills an OPEN position (current = entry). CSV import: unsold shares become OPEN positions (partly-sold part imported as closed).
+UI: OpenPositions panel (inline current price, Close dialog with 25%/50%/All), stats row Open Positions / Unrealized P/L / Open Market Value; "Realized Net P/L" label; trade dialog Open/Closed toggle.

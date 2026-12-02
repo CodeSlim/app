@@ -11,7 +11,7 @@ export default function StatsGrid({ stats }: { stats?: LedgerStats }) {
       <div className="grid gap-4 sm:grid-cols-3">
         <Metric
           big
-          label="Total Net P/L"
+          label="Realized Net P/L"
           testId="stat-total-net"
           value={v((x) => fmtSignedMoney(x.total_net_pl))}
           valueClass={s ? tone(s.total_net_pl) : ""}
@@ -50,6 +50,30 @@ export default function StatsGrid({ stats }: { stats?: LedgerStats }) {
         <Metric label="Avg Loser" testId="stat-avg-loser" value={v((x) => fmtSignedMoney(x.avg_loser))} valueClass="text-loss" />
         <Metric label="Largest Gain" testId="stat-largest-gain" value={v((x) => fmtSignedMoney(x.largest_gain))} valueClass="text-profit" />
         <Metric label="Largest Loss" testId="stat-largest-loss" value={v((x) => fmtSignedMoney(x.largest_loss))} valueClass="text-loss" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Metric
+          label="Open Positions"
+          testId="stat-open-positions"
+          value={v((x) => String(x.open_positions))}
+          sub={s ? `cost basis ${fmtMoney(s.open_cost_basis)}` : undefined}
+          className="border-primary/30"
+        />
+        <Metric
+          label="Unrealized P/L"
+          testId="stat-unrealized"
+          value={v((x) => fmtSignedMoney(x.total_unrealized_pl))}
+          valueClass={s ? tone(s.total_unrealized_pl) : ""}
+          sub={s && s.open_positions > s.open_priced ? `${s.open_positions - s.open_priced} without a current price` : "from your current prices"}
+          className="border-primary/30"
+        />
+        <Metric
+          label="Open Market Value"
+          testId="stat-open-market-value"
+          value={v((x) => fmtMoney(x.open_market_value))}
+          sub="not included in realized stats"
+          className="border-primary/30"
+        />
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Metric label="Realized Gain/Loss" testId="stat-realized" value={v((x) => fmtSignedMoney(x.total_realized))} valueClass={s ? tone(s.total_realized) : ""} />

@@ -9,6 +9,7 @@ import CalendarHeatmap from "@/components/ledger/CalendarHeatmap";
 import RecapCard from "@/components/ledger/RecapCard";
 import ReviewMode from "@/components/ledger/ReviewMode";
 import StatsGrid from "@/components/ledger/StatsGrid";
+import OpenPositions from "@/components/ledger/OpenPositions";
 import PnlChart from "@/components/ledger/PnlChart";
 import PerformancePanel from "@/components/ledger/PerformancePanel";
 import ImportDialog from "@/components/ledger/ImportDialog";
@@ -43,8 +44,12 @@ function LedgerBody() {
 
   const trades = useQuery({
     queryKey: ["ledger", "trades", qs],
-    queryFn: () => apiGet<Trade[]>(`/trades${qs}`),
+    queryFn: () => apiGet<Trade[]>(`/trades${filterQuery(filters, { status: "closed" })}`),
     placeholderData: keepPreviousData,
+  });
+  const openTrades = useQuery({
+    queryKey: ["ledger", "open"],
+    queryFn: () => apiGet<Trade[]>("/trades?status=open"),
   });
   const stats = useQuery({
     queryKey: ["ledger", "stats", qs],
@@ -121,6 +126,12 @@ function LedgerBody() {
       )}
 
       <StatsGrid stats={loadFailed ? undefined : stats.data} />
+      <OpenPositions
+        trades={openTrades.isError ? [] : openTrades.data ?? []}
+        stats={loadFailed ? undefined : stats.data}
+        onEdit={(t) => setDialog({ open: true, editing: t, draft: null })}
+        onDelete={setToDelete}
+      />
       <PnlChart stats={loadFailed ? undefined : stats.data} />
       <PerformancePanel stats={loadFailed ? undefined : stats.data} />
       <CalendarHeatmap

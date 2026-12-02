@@ -13,15 +13,18 @@ import { ApiError, apiDelete, apiPost, apiPut, apiUpload } from "@/lib/api";
 import ScreenshotField from "@/components/ledger/ScreenshotField";
 import type { ShotChange } from "@/components/ledger/ScreenshotField";
 import { fmtMoney, fmtPct, fmtSignedMoney, num, tone } from "@/lib/calc";
-import type { LedgerMeta, Side, Trade, TradeDraft, TradeIn } from "@/lib/ledger";
+import type { LedgerMeta, Side, Trade, TradeDraft, TradeIn, TradeStatus } from "@/lib/ledger";
 import { cn } from "@/lib/utils";
 
 interface Form {
+  status: TradeStatus;
   trade_date: string;
   ticker: string;
   side: Side;
   entry_price: string;
   exit_price: string;
+  current_price: string;
+  opened_date: string | null;
   shares: string;
   fees: string;
   override: boolean;
@@ -42,11 +45,14 @@ const localToday = () => {
 function initForm(editing: Trade | null, draft: TradeDraft | null, today: string): Form {
   if (editing)
     return {
+      status: editing.status,
       trade_date: editing.trade_date,
       ticker: editing.ticker,
       side: editing.side,
       entry_price: String(editing.entry_price),
-      exit_price: String(editing.exit_price),
+      exit_price: editing.exit_price === null ? "" : String(editing.exit_price),
+      current_price: editing.current_price === null ? "" : String(editing.current_price),
+      opened_date: editing.opened_date,
       shares: String(editing.shares),
       fees: String(editing.fees),
       override: editing.realized_override !== null,
@@ -57,11 +63,14 @@ function initForm(editing: Trade | null, draft: TradeDraft | null, today: string
       notes: editing.notes,
     };
   return {
+    status: draft?.status ?? "closed",
     trade_date: today,
     ticker: "",
     side: "long",
     entry_price: draft?.entry_price ?? "",
     exit_price: draft?.exit_price ?? "",
+    current_price: draft?.status === "open" ? draft.entry_price : "",
+    opened_date: null,
     shares: draft?.shares ?? "",
     fees: draft?.fees ?? "",
     override: false,
@@ -93,15 +102,21 @@ function TradeForm({
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const entry = num(f.entry_price);
+  const isOpen = f.status === "open";
   const exit = num(f.exit_price);
+  const cur = f.current_price.trim() === "" ? null : num(f.current_price);
   const shares = num(f.shares);
   const fees = num(f.fees);
-  const gross = (exit - entry) * shares * (f.side === "long" ? 1 : -1);
+  const dir = f.side === "long" ? 1 : -1;
+  const gross = (exit - entry) * shares * dir;
   const net = gross - fees;
   const cost = entry * shares;
+  const unreal = cur === null ? null : (cur - entry) * shares * dir;
   const realized = f.override && f.realized_override !== "" ? num(f.realized_override) : net;
   const wash = num(f.wash_sale_adjustment);
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(f.trade_date) && f.ticker.trim() !== "" && entry > 0 && exit >= 0 && shares > 0;
+  const valid =
+    /^\d{4}-\d{2}-\d{2}$/.test(f.trade_date) && f.ticker.trim() !== "" && entry > 0 && shares > 0 &&
+    (isOpen || (f.exit_price.trim() !== "" && exit >= 0));
 
   const save = useMutation({
     mutationFn: async (body: TradeIn) => {
@@ -121,7 +136,9 @@ function TradeForm({
     },
     onSuccess: (t) => {
       qc.invalidateQueries({ queryKey: ["ledger"] });
-      toast.success(editing ? "Trade updated" : `${t.ticker} logged — ${fmtSignedMoney(t.net_pl)}`);
+      toast.success(
+        editing ? "Trade updated" : t.status === "open" ? `${t.ticker} opened — ${t.shares.toLocaleString()} sh` : `${t.ticker} logged — ${fmtSignedMoney(t.net_pl)}`,
+      );
       if (t.wash_sale_flag && !t.wash_sale_adjustment)
         toast.warning(`Possible wash sale on ${t.ticker}`, {
           description: `Same ticker traded within 30 days (${t.wash_sale_related.join(", ")}). Open the trade to apply an adjustment.`,
@@ -137,12 +154,15 @@ function TradeForm({
       trade_date: f.trade_date,
       ticker: f.ticker.trim().toUpperCase(),
       side: f.side,
+      status: f.status,
       entry_price: entry,
-      exit_price: exit,
+      exit_price: isOpen ? null : exit,
+      current_price: isOpen ? cur : null,
+      opened_date: f.opened_date,
       shares,
       fees,
-      realized_override: f.override && f.realized_override !== "" ? num(f.realized_override) : null,
-      wash_sale_adjustment: wash,
+      realized_override: !isOpen && f.override && f.realized_override !== "" ? num(f.realized_override) : null,
+      wash_sale_adjustment: isOpen ? 0 : wash,
       setup_type: f.setup_type.trim(),
       tags: f.tags,
       notes: f.notes,
@@ -161,12 +181,29 @@ function TradeForm({
       <div className="grid max-h-[65vh] gap-4 overflow-y-auto pr-1">
         {draft && !editing && (
           <p data-testid="trade-prefill-note" className="rounded-md bg-primary/10 px-3 py-2 text-xs text-primary">
-            Prefilled from your ProjectionPro calculation — add the ticker and adjust the exit to what you actually got.
+            Prefilled from your ProjectionPro calculation as an OPEN position — add the ticker. Switch to Closed if you've already sold.
           </p>
         )}
+        <div className="flex rounded-md border bg-metric p-1" role="radiogroup" aria-label="Trade status">
+          {(["open", "closed"] as const).map((s) => (
+            <button
+              key={s}
+              role="radio"
+              aria-checked={f.status === s}
+              data-testid={`trade-status-${s}`}
+              onClick={() => set("status", s)}
+              className={cn(
+                "flex-1 rounded py-2 text-xs font-semibold uppercase tracking-wider transition-[background-color,color] duration-150",
+                f.status === s ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {s === "open" ? "Open position" : "Closed trade"}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="space-y-1.5">
-            <Label htmlFor="trade-date" className={lbl}>Trade Date</Label>
+            <Label htmlFor="trade-date" className={lbl}>{isOpen ? "Entry Date" : "Trade Date"}</Label>
             <Input id="trade-date" data-testid="trade-date-input" type="date" value={f.trade_date} onChange={(e) => set("trade_date", e.target.value)} className="h-11 bg-metric font-mono" />
           </div>
           <div className="space-y-1.5">
@@ -209,11 +246,39 @@ function TradeForm({
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <NumField id="trade-entry" label="Entry Price" prefix="$" value={f.entry_price} onChange={(v) => set("entry_price", v)} />
-          <NumField id="trade-exit" label="Exit Price" prefix="$" value={f.exit_price} onChange={(v) => set("exit_price", v)} />
+          {isOpen ? (
+            <NumField id="trade-current" label="Current Price" prefix="$" value={f.current_price} onChange={(v) => set("current_price", v)} />
+          ) : (
+            <NumField id="trade-exit" label="Exit Price" prefix="$" value={f.exit_price} onChange={(v) => set("exit_price", v)} />
+          )}
           <NumField id="trade-shares" label="Shares" step="1" value={f.shares} onChange={(v) => set("shares", v)} />
-          <NumField id="trade-fees" label="Fees / Comm." prefix="$" value={f.fees} onChange={(v) => set("fees", v)} />
+          <NumField id="trade-fees" label={isOpen ? "Entry Fees" : "Fees / Comm."} prefix="$" value={f.fees} onChange={(v) => set("fees", v)} />
         </div>
 
+        {isOpen ? (
+          <div data-testid="trade-live-summary" className="grid grid-cols-3 gap-3 rounded-lg border border-primary/30 bg-metric p-3 font-mono text-sm tabular-nums">
+            <div>
+              <p className={lbl}>Cost Basis</p>
+              <p className="mt-1 font-semibold">{fmtMoney(cost)}</p>
+            </div>
+            <div>
+              <p className={lbl}>Unrealized P/L</p>
+              <p data-testid="trade-unrealized-preview" className={cn("mt-1 font-semibold", unreal === null ? "text-muted-foreground" : tone(unreal))}>
+                {unreal === null ? "add current price" : fmtSignedMoney(unreal)}
+              </p>
+            </div>
+            <div>
+              <p className={lbl}>Unrealized %</p>
+              <p className={cn("mt-1 font-semibold", unreal === null ? "text-muted-foreground" : tone(unreal))}>
+                {unreal === null || cost <= 0 ? "—" : fmtPct((unreal / cost) * 100)}
+              </p>
+            </div>
+            <p className="col-span-3 font-sans text-xs text-muted-foreground">
+              Open positions don't count toward realized P/L, win rate or setup stats until closed. Use “Close” in Open Positions to sell all or part.
+            </p>
+          </div>
+        ) : (
+        <>
         <div data-testid="trade-live-summary" className="grid grid-cols-3 gap-3 rounded-lg border bg-metric p-3 font-mono text-sm tabular-nums">
           <div>
             <p className={lbl}>Gross P/L</p>
@@ -283,6 +348,8 @@ function TradeForm({
               Apply {fmtMoney(editing.wash_sale_suggested)}
             </Button>
           </div>
+        )}
+        </>
         )}
 
         <div className="space-y-1.5">

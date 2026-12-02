@@ -5,17 +5,21 @@ import uuid
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Side = Literal["long", "short"]
+Status = Literal["open", "closed"]
 
 
 class TradeIn(BaseModel):
-    trade_date: str  # YYYY-MM-DD
+    trade_date: str  # YYYY-MM-DD — entry date for open positions, close date for closed trades
     ticker: str = Field(min_length=1, max_length=12)
     side: Side = "long"
+    status: Status = "closed"
     entry_price: float = Field(gt=0)
-    exit_price: float = Field(ge=0)
+    exit_price: Optional[float] = Field(default=None, ge=0)  # required when closed
+    current_price: Optional[float] = Field(default=None, ge=0)  # manual mark for open positions
+    opened_date: Optional[str] = None  # entry date, kept when an open position is closed
     shares: float = Field(gt=0)
     fees: float = Field(default=0, ge=0)
     realized_override: Optional[float] = None  # None → realized = net P/L
@@ -23,6 +27,16 @@ class TradeIn(BaseModel):
     setup_type: str = Field(default="", max_length=60)
     tags: list[str] = Field(default_factory=list)
     notes: str = Field(default="", max_length=5000)
+
+    @model_validator(mode="after")
+    def _status_fields(self):
+        if self.status == "closed" and self.exit_price is None:
+            raise ValueError("exit_price is required for a closed trade")
+        if self.status == "open":
+            self.exit_price = None
+            self.realized_override = None
+            self.wash_sale_adjustment = 0
+        return self
 
     @field_validator("trade_date")
     @classmethod
@@ -60,6 +74,9 @@ class Trade(TradeIn):
     return_pct: float = 0
     realized_gain_loss: float = 0
     adjusted_realized: float = 0
+    unrealized_pl: Optional[float] = None  # open positions with a current price
+    unrealized_pct: Optional[float] = None
+    market_value: Optional[float] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     has_screenshot: bool = False
     # computed per request, not stored
@@ -116,6 +133,33 @@ class LedgerStats(BaseModel):
     wash_sale_flags: int
     by_setup: list[GroupPerf]
     by_tag: list[GroupPerf]
+    open_positions: int = 0
+    open_priced: int = 0  # open positions that have a current price
+    open_cost_basis: float = 0
+    open_market_value: float = 0
+    total_unrealized_pl: float = 0
+
+
+class PriceUpdate(BaseModel):
+    current_price: float = Field(ge=0)
+
+
+class CloseRequest(BaseModel):
+    shares: float = Field(gt=0)
+    exit_price: float = Field(ge=0)
+    close_date: str
+    fees: float = Field(default=0, ge=0)  # closing commission
+
+    @field_validator("close_date")
+    @classmethod
+    def _date(cls, v: str) -> str:
+        datetime.strptime(v, "%Y-%m-%d")
+        return v
+
+
+class CloseResult(BaseModel):
+    closed: "Trade"
+    remaining: Optional["Trade"] = None
 
 
 class LedgerMeta(BaseModel):
